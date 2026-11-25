@@ -1,0 +1,65 @@
+# Runs locally with `docker compose up`, and deploys to Gregale as one project
+# with `gregale deploy --project`. README.md says what each service becomes there.
+services:
+  # Not a long-running service: Gregale runs it as the API's release command,
+  # before each new API version takes traffic. It retries until db answers.
+  migrate:
+    build: .
+    command: node src/migrate.js
+    environment:
+      DATABASE_URL: postgres://postgres:dev@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_started
+
+  api:
+    # The URL needs a Gregale API key. Change this to `public` to let anyone
+    # call it (anyone can then queue jobs).
+    x-gregale-access: key
+    build: .
+    command: node src/api.js
+    mem_limit: 128m
+    ports: ['3000:3000']
+    environment:
+      PORT: '3000'
+      DATABASE_URL: postgres://postgres:dev@db:5432/postgres
+      WORKER_URL: http://worker:8080
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      retries: 15
+    depends_on:
+      db:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+      worker:
+        condition: service_started
+
+  # No ports: the worker is private, and only the API calls it (WORKER_URL).
+  # The API migrates before it takes traffic, so the worker never sees an
+  # old schema.
+  worker:
+    build: .
+    command: node src/worker.js
+    mem_limit: 128m
+    expose: ['8080']
+    environment:
+      PORT: '8080'
+      DATABASE_URL: postgres://postgres:dev@db:5432/postgres
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      retries: 15
+    depends_on:
+      db:
+        condition: service_started
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: dev
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres']
+      interval: 2s
+      retries: 15
