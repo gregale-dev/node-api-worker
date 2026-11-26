@@ -1,5 +1,7 @@
 # Node.js API + background worker that scale to zero
 
+[![Deploy on Gregale](https://gregale.dev/deploy-badge.svg)](https://gregale.dev/deploy?repo=https://github.com/gregale-dev/node-api-worker)
+
 An Express API and a separate worker, with a durable job queue in Postgres.
 There's no Redis, and nothing runs while there's no work:
 
