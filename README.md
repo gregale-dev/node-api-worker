@@ -137,6 +137,27 @@ database slot on your plan. See
 [Managed PostgreSQL](https://gregale.dev/docs/postgres) and
 [Crons](https://gregale.dev/docs/crons).
 
+## Deploy your own Compose project to production
+
+This repo is a worked example of taking a `compose.yaml` to production
+unchanged. Your own Compose project deploys the same way, with
+`gregale deploy` in its folder:
+
+| In `compose.yaml` | On Gregale |
+|---|---|
+| A service with `build:` or a stateless `image:` | Its own app |
+| `ports:` | A public URL, on the container side of the first mapping |
+| No `ports:`, called by another service | A private service that stops when idle and wakes when called |
+| A `postgres` service | A managed PostgreSQL database named `<project>-<service>` |
+| `depends_on` a step with `condition: service_completed_successfully` | That step runs as the release command, before each release goes live |
+| `environment`, `env_file` | Listed under **Needs a value**; plain values are imported only with `x-gregale-env-import: true` |
+| `volumes` | A warning: there are no persistent volumes, so keep data in the database or object storage |
+
+The plan shows every service before anything is created, and names any key
+it can't apply. The full mapping, and how Railway, Fly.io and Render handle
+Compose files, is in
+[How to deploy a Docker Compose app to production](https://gregale.dev/articles/deploy-docker-compose-app-to-production).
+
 ## Why the worker waits to be called
 
 A worker that polls the queue, or holds a `LISTEN` connection, keeps itself
